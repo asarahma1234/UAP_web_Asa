@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Produk - Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 flex justify-center items-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
+        <div class="flex justify-between items-center mb-6 border-b pb-4">
+            <h2 class="text-2xl font-bold text-gray-800"><i class="fas fa-edit text-blue-600 mr-2"></i> Edit Produk</h2>
+            <a href="admin-dashboard.html" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></a>
+        </div>
+        
+        <form id="editForm" class="space-y-5">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Model iPhone</label>
+                    <input type="text" id="model" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Warna</label>
+                    <input type="text" id="color" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Kapasitas</label>
+                    <input type="text" id="storage" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Stok Saat Ini</label>
+                    <input type="number" id="stock" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-blue-50">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Harga (Rupiah)</label>
+                <div class="relative">
+                    <span class="absolute left-3 top-3 text-gray-500 font-bold">Rp</span>
+                    <input type="text" id="price" class="w-full border border-gray-300 p-3 pl-10 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+            </div>
+            
+            <div class="bg-gray-50 p-4 rounded-lg border border-dashed border-gray-300">
+                <label class="block text-sm font-bold text-gray-700 mb-2">Ganti Gambar (Opsional)</label>
+                <div class="flex items-center gap-4">
+                    <div id="preview-container" class="w-16 h-16 bg-white border rounded flex items-center justify-center overflow-hidden">
+                        <span class="text-xs text-gray-400">Preview</span>
+                    </div>
+                    <input type="file" id="image" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white file:cursor-pointer hover:file:bg-blue-700">
+                </div>
+            </div>
+
+            <div class="flex gap-4 pt-4">
+                <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 transition flex-1 flex justify-center items-center gap-2">
+                    <i class="fas fa-sync-alt"></i> Update Produk
+                </button>
+                <a href="admin-dashboard.html" class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition flex-1 text-center">Batal</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const urlParams = new URLSearchParams(window.location.search);
+        const productId = urlParams.get('id');
+
+        if (!token) window.location.href = 'Login.html';
+        if (!productId) window.location.href = 'admin-dashboard.html';
+
+        // 1. Fetch Data Lama
+        async function fetchDetail() {
+            try {
+                const res = await fetch(`http://127.0.0.1:8000/api/iphones/${productId}`);
+                const json = await res.json();
+                
+                if(json.data) {
+                    const data = json.data;
+                    document.getElementById('model').value = data.model;
+                    document.getElementById('storage').value = data.storage;
+                    document.getElementById('price').value = data.price;
+                    document.getElementById('color').value = data.color;
+                    document.getElementById('stock').value = data.stock; // Isi Stok
+                    
+                    // Preview Gambar Lama
+                    if(data.image) {
+                        document.getElementById('preview-container').innerHTML = 
+                            `<img src="http://127.0.0.1:8000/storage/${data.image}" class="w-full h-full object-cover">`;
+                    }
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        // 2. Update Logic
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('model', document.getElementById('model').value);
+            formData.append('storage', document.getElementById('storage').value);
+            formData.append('price', document.getElementById('price').value);
+            formData.append('color', document.getElementById('color').value);
+            formData.append('stock', document.getElementById('stock').value); // Kirim Stok
+
+            const imageFile = document.getElementById('image').files[0];
+            if(imageFile) {
+                formData.append('image', imageFile);
+            }
+
+            // METHOD SPOOFING: Agar Laravel menerima sebagai PATCH meskipun request aslinya POST
+            formData.append('_method', 'PATCH');
+
+            try {
+                // PENTING: Method tetap 'POST' di fetch, Laravel yang akan baca _method: PATCH
+                const res = await fetch(`http://127.0.0.1:8000/api/iphones/${productId}`, {
+                    method: 'POST', 
+                    headers: { 
+                        'Authorization': `Bearer ${token}`,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                });
+
+                const json = await res.json();
+
+                if(res.ok) {
+                    alert('✅ Sukses! Produk berhasil diupdate.');
+                    window.location.href = 'admin-dashboard.html';
+                } else {
+                    console.log(json);
+                    alert('❌ Gagal: ' + (json.message || 'Cek console untuk detail.'));
+                }
+            } catch (err) {
+                alert('⚠️ Error Server: ' + err.message);
+            } finally {
+                btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Produk';
+                btn.disabled = false;
+            }
+        });
+
+        fetchDetail();
+    </script>
+</body>
+</html>

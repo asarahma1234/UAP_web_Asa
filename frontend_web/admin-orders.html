@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <title>Riwayat Transaksi - Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-6xl mx-auto bg-white rounded-lg shadow p-6">
+        <div class="flex justify-between mb-6">
+            <h1 class="text-2xl font-bold">Riwayat Transaksi (Relasi Tabel)</h1>
+            <a href="admin-dashboard.html" class="text-blue-600 underline">Kembali ke Dashboard</a>
+        </div>
+        
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-200">
+                    <th class="p-3">ID Order</th>
+                    <th class="p-3">Nama Pembeli (User)</th>
+                    <th class="p-3">Produk Dibeli (Iphone)</th>
+                    <th class="p-3">Total Harga</th>
+                    <th class="p-3">Tanggal</th>
+                </tr>
+            </thead>
+            <tbody id="order-list">
+                <!-- Data masuk sini -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function fetchOrders() {
+            const token = localStorage.getItem('token');
+            const res = await fetch('http://127.0.0.1:8000/api/orders', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const json = await res.json();
+            
+            const tbody = document.getElementById('order-list');
+            
+            json.data.forEach(order => {
+                const row = `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3">#${order.id}</td>
+                        <td class="p-3 font-bold text-blue-600">${order.user.name}</td>
+                        <td class="p-3">${order.iphone.model} (${order.iphone.storage})</td>
+                        <td class="p-3">Rp ${Number(order.total_price).toLocaleString('id-ID')}</td>
+                        <td class="p-3 text-gray-500 text-sm">${new Date(order.created_at).toLocaleString()}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+        fetchOrders();
+    </script>
+</body>
+</html>

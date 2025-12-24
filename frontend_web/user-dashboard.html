@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Iphone Cell</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center">
+                    <!-- Logo -->
+                    <span class="font-bold text-xl tracking-wider text-black"> Iphone Cell</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="user-greeting" class="text-sm font-medium text-gray-600">Halo, User</span>
+                    <button id="btn-logout" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-md text-sm font-medium transition">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero / Header -->
+    <div class="bg-black text-white py-12 mb-8">
+        <div class="max-w-7xl mx-auto px-4">
+            <h1 class="text-3xl font-bold mb-2">Katalog Produk</h1>
+            <p class="text-gray-400">Pilihan iPhone terbaik untuk kebutuhanmu.</p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+        
+        <!-- Loading Indicator -->
+        <div id="loading" class="text-center py-20">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-black mx-auto"></div>
+            <p class="mt-4 text-gray-500">Memuat produk...</p>
+        </div>
+
+        <!-- Grid Produk Container -->
+        <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 hidden">
+            <!-- Item Produk akan dimasukkan di sini via Javascript -->
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t bg-white mt-auto py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-gray-500 text-sm">
+            &copy; 2025 Iphone Cell. All rights reserved.
+        </div>
+    </footer>
+
+    <!-- SCRIPT UTAMA -->
+    <script>
+        // --- 1. SETUP VARIABEL GLOBAL ---
+        const API_URL = 'http://127.0.0.1:8000/api/iphones';
+        const ORDER_URL = 'http://127.0.0.1:8000/api/orders';
+        const STORAGE_URL = 'http://127.0.0.1:8000/storage/';
+        
+        // --- 2. FUNGSI BELI PRODUK (Didefinisikan di luar agar bisa dipanggil onclick) ---
+        async function buyProduct(iphoneId) {
+            const token = localStorage.getItem('token');
+            
+            if(!token) {
+                alert("Silakan login terlebih dahulu.");
+                window.location.href = 'Login.html';
+                return;
+            }
+
+            if(!confirm("Apakah Anda yakin ingin membeli produk ini?")) return;
+
+            try {
+                // Tampilkan loading sementara (opsional, bisa pakai alert sederhana)
+                // alert("Memproses transaksi...");
+
+                const response = await fetch(ORDER_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        iphone_id: iphoneId,
+                        quantity: 1 // Default beli 1 unit
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert('✅ Pembelian Berhasil! Stok otomatis berkurang.');
+                    // Refresh halaman untuk memperbarui tampilan stok
+                    location.reload(); 
+                } else {
+                    alert('❌ Gagal: ' + (result.message || 'Terjadi kesalahan.'));
+                }
+
+            } catch (error) {
+                console.error(error);
+                alert('⚠️ Terjadi kesalahan koneksi ke server.');
+            }
+        }
+
+        // --- 3. LOGIKA SAAT HALAMAN DIMUAT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // A. Cek Auth
+            const token = localStorage.getItem('token');
+            const user = JSON.parse(localStorage.getItem('user'));
+
+            if (!token) {
+                alert('Anda harus login terlebih dahulu!');
+                window.location.href = 'Login.html';
+                return;
+            }
+
+            // B. Tampilkan nama user di Navbar
+            if (user) {
+                document.getElementById('user-greeting').textContent = `Halo, ${user.name}`;
+            }
+
+            const productList = document.getElementById('product-list');
+            const loading = document.getElementById('loading');
+            const btnLogout = document.getElementById('btn-logout');
+
+            // C. Fetch Data Produk dari API
+            async function fetchProducts() {
+                try {
+                    const response = await fetch(API_URL, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Accept': 'application/json'
+                        }
+                    });
+                    const result = await response.json();
+
+                    if (result.success) {
+                        renderProducts(result.data);
+                    } else {
+                        loading.innerHTML = '<p class="text-red-500">Gagal memuat data produk.</p>';
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    loading.innerHTML = '<p class="text-red-500">Tidak dapat terhubung ke server.</p>';
+                }
+            }
+
+            // D. Render (Tampilkan) Produk ke HTML
+            function renderProducts(products) {
+                loading.classList.add('hidden');
+                productList.classList.remove('hidden');
+
+                if (products.length === 0) {
+                    productList.innerHTML = '<p class="text-gray-500 col-span-4 text-center">Belum ada produk tersedia.</p>';
+                    return;
+                }
+
+                products.forEach(product => {
+                    // Format Harga ke Rupiah
+                    const formattedPrice = new Intl.NumberFormat('id-ID', {
+                        style: 'currency',
+                        currency: 'IDR',
+                        minimumFractionDigits: 0
+                    }).format(product.price);
+
+                    // Cek Stok
+                    const isOutOfStock = product.stock <= 0;
+                    const stockStatus = isOutOfStock 
+                        ? `<span class="text-red-500 text-xs font-bold">Habis</span>` 
+                        : `<span class="text-green-600 text-xs font-bold">Stok: ${product.stock}</span>`;
+                    
+                    const btnClass = isOutOfStock 
+                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                        : 'bg-black text-white hover:bg-gray-800 shadow-lg';
+                    
+                    const btnDisabled = isOutOfStock ? 'disabled' : '';
+                    const btnText = isOutOfStock ? 'Habis' : 'Beli Sekarang';
+
+                    // Template HTML Card
+                    const card = `
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition duration-300 flex flex-col h-full">
+                            
+                            <!-- Bagian Gambar -->
+                            <div class="h-64 w-full bg-gray-50 flex items-center justify-center p-4 relative">
+                                <img src="${STORAGE_URL}${product.image}" 
+                                     alt="${product.model}" 
+                                     class="max-h-full max-w-full object-contain mix-blend-multiply"
+                                     onerror="this.src='https://via.placeholder.com/300?text=No+Image'">
+                                <span class="absolute top-2 right-2 bg-gray-900 text-white text-xs px-2 py-1 rounded">
+                                    ${product.storage}
+                                </span>
+                            </div>
+                            
+                            <!-- Bagian Info -->
+                            <div class="p-5 flex flex-col flex-grow">
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="text-lg font-bold text-gray-900 leading-tight">${product.model}</h3>
+                                </div>
+                                
+                                <p class="text-sm text-gray-500 mb-2">Warna: ${product.color}</p>
+                                <div class="mb-4">${stockStatus}</div>
+                                
+                                <!-- Bagian Bawah (Harga & Tombol) -->
+                                <div class="mt-auto pt-4 border-t border-gray-100 flex items-center justify-between">
+                                    <span class="text-lg font-bold text-blue-600">${formattedPrice}</span>
+                                    
+                                    <button onclick="buyProduct(${product.id})" 
+                                            class="px-4 py-2 rounded-lg text-sm font-medium transition ${btnClass}"
+                                            ${btnDisabled}>
+                                        ${btnText}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    productList.innerHTML += card;
+                });
+            }
+
+            // E. Logout Logic
+            btnLogout.addEventListener('click', () => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = 'Login.html';
+            });
+
+            // Jalankan Fetch
+            fetchProducts();
+        });
+    </script>
+</body>
+</html>
